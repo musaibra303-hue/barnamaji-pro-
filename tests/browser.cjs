@@ -109,6 +109,7 @@ async function flows(browser, device, address) {
     await page.locator('#ph1').click();
 
     await page.goto(address + '#today');
+    await page.locator('#tdsel button').first().waitFor();
     assert.equal(await page.locator('#tdsel button').count(), 6);
     for (const day of await page.locator('#tdsel button').all()) {
       await day.click();
