@@ -1,2 +1,5 @@
-# Project status
-Independent development repository. Original site is not modified. Deployment and full validation pending.
+# حالة المشروع
+
+نُقلت وظائف التطبيق من اللقطة `8bec1010066ad5be8a3ca7887b66da41040e0dd7` من Barnamaji. تطوير التطبيق في المستودع الاحترافي مستقل عن المستودع الأصلي.
+
+تفعيل GitHub Pages من واجهة GitHub البرمجية أعاد `403 Resource not accessible by integration`. يحتاج ضبط مصدر النشر إلى صلاحية إدارة إعدادات GitHub Pages للمستودع الاحترافي. راجع تعليمات النشر في README.

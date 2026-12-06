@@ -1,0 +1,205 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium, webkit, devices } = require('playwright');
+
+const basePath = '/barnamaji-pro-/';
+const contentTypes = {
+  '.html': 'text/html;charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.webmanifest': 'application/manifest+json',
+};
+const server = http.createServer(async (req, res) => {
+  const requested = new URL(req.url, 'http://localhost').pathname;
+  const file = requested.slice(basePath.length) || 'index.html';
+  if (!requested.startsWith(basePath) || !/^(?:(?:assets|fonts|gym|icons)\/[\w.-]+|index\.html|sw\.js|manifest\.webmanifest)$/.test(file)) {
+    res.writeHead(404).end();
+    return;
+  }
+  try {
+    const data = await fs.readFile(path.join(__dirname, '..', file));
+    res.writeHead(200, { 'Content-Type': contentTypes[path.extname(file)] }).end(data);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+
+async function catalog(page, address) {
+  await page.goto(address + '#d1');
+  const coverage = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('[id]')].map((item) => item.id);
+    const cards = [...document.querySelectorAll('.ex')];
+    return {
+      total: cards.length,
+      distinct: new Set(cards.map((card) => card.dataset.motion)).size,
+      duplicates: ids.filter((id, index) => ids.indexOf(id) !== index),
+      invalid: cards.filter((card) => !document.getElementById('mv-' + card.dataset.motion) ||
+        !card.querySelector('.va .ap') || !card.querySelector('.motion-legend') ||
+        [...card.querySelectorAll('svg use')].some((use) =>
+          !document.getElementById(use.getAttribute('href').slice(1)))).length,
+    };
+  });
+  assert.deepEqual(coverage, { total: 86, distinct: 45, duplicates: [], invalid: 0 });
+  for (let day = 1; day <= 6; day++) {
+    await page.goto(address + '#d' + day);
+    await page.locator('#d' + day + ' .ex').first().waitFor({ state: 'visible' });
+    const count = await page.evaluate((dayNumber) => {
+      const all = [...document.querySelectorAll('#d' + dayNumber + ' .ex')];
+      for (const card of all) {
+        const tab = card.querySelector('[data-v=m]');
+        tab.click();
+        const motion = card.querySelector('.vm.on svg');
+        if (!motion.firstElementChild || motion.firstElementChild.tagName.toLowerCase() !== 'g') {
+          throw Error('Missing motion ' + card.dataset.motion);
+        }
+        if (motion.querySelector('animate')) {
+          // Native SVG must accept and advance the timeline for every pose template.
+          motion.setCurrentTime(0.75);
+          if (Math.abs(motion.getCurrentTime() - 0.75) > 0.05) throw Error('Invalid timeline');
+        } else if (!motion.querySelector('.pro-joint')) {
+          throw Error('Missing cardio rig');
+        }
+        card.querySelector('[data-v=a]').click();
+      }
+      return all.length;
+    }, day);
+    assert(count > 0);
+  }
+  return coverage;
+}
+
+async function flows(browser, device, address) {
+  const context = await browser.newContext({ ...device, reducedMotion: 'reduce', acceptDownloads: true });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  let done;
+  try {
+    done = await catalog(page, address);
+    await page.goto(address + '#d1');
+    const card = page.locator('#d1 .ex').first();
+    await card.locator('[data-v=m]').click();
+    await card.locator('.diagram-zoom').click();
+    assert(await page.locator('#zoom.open .zf svg').isVisible());
+    const zoom = page.locator('#zoom');
+    const current = () => zoom.locator('svg').evaluate((svg) => svg.getCurrentTime());
+    assert.equal(await zoom.locator('.motion-controls button').getAttribute('aria-pressed'), 'true');
+    await zoom.locator('select').selectOption('2');
+    await zoom.locator('.motion-controls button').click();
+    await page.waitForFunction(() => document.querySelector('#zf svg').getCurrentTime() > 0.15);
+    await zoom.locator('.motion-controls button').click();
+    const frozen = await current();
+    await page.waitForTimeout(125);
+    assert.equal(await current(), frozen);
+    await page.keyboard.press('Escape');
+    assert(await card.locator('.diagram-zoom').evaluate((button) => button === document.activeElement));
+    await page.locator('#ph2').click();
+    assert.equal(await page.locator('#ph2').getAttribute('aria-pressed'), 'true');
+    await page.locator('#ph1').click();
+
+    await page.goto(address + '#today');
+    assert.equal(await page.locator('#tdsel button').count(), 6);
+    for (const day of await page.locator('#tdsel button').all()) {
+      await day.click();
+      assert(await page.locator('#tbody .ti').count() > 0);
+    }
+    await page.locator('#tdsel [data-d="1"]').click();
+    const item = page.locator('#tbody .ti').filter({ has: page.locator('.sets input') }).first();
+    await item.locator('input').fill('21.5');
+    await item.locator('input').press('Tab');
+    await item.locator('.sb').first().click();
+    await page.locator('.rpb.inr').first().click();
+    assert(await item.locator('.sb.on').count() > 0);
+    await page.reload();
+    await page.locator('#tdsel [data-d="1"]').click();
+    assert.equal(await item.locator('input').inputValue(), '21.5');
+    await item.locator('.tipb').click();
+    await item.locator('.ttip svg g').first().waitFor();
+    await item.locator('.altb').click();
+    await item.locator('.talt .gpi').first().click();
+    assert(await page.locator('#gz.open img').isVisible());
+    await page.locator('#gz button').click();
+    await item.locator('.sb.on').first().click();
+    await page.locator('#rpdel').click();
+    assert.equal(await item.locator('.sb.on').count(), 0);
+    assert.equal(await page.locator('.tdp select').inputValue(), '2');
+
+    await page.goto(address + '#track');
+    for (const [date, weight] of [['2026-11-20', '68.2'], ['2026-11-27', '67.8']]) {
+      await page.locator('#tdate').fill(date);
+      await page.locator('#tw').fill(weight);
+      await page.locator('#twa').fill('84');
+      await page.locator('#tadd').click();
+    }
+    assert.equal(await page.locator('#measurements tr').count(), 2);
+    await page.locator('#tchart polyline').first().waitFor();
+    const [backup] = await Promise.all([page.waitForEvent('download'), page.locator('#bkout').click()]);
+    const data = JSON.parse(await fs.readFile(await backup.path(), 'utf8'));
+    assert.equal(data.entries.length, 2);
+    await page.locator('#measurements button').first().click();
+    assert.equal(await page.locator('#measurements tr').count(), 1);
+    await page.locator('#bkin').setInputFiles({
+      name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+    });
+    await page.locator('#measurements tr').nth(1).waitFor();
+
+    await page.goto(address + '#map');
+    await page.locator('.mbtn[data-m=chest]').click();
+    assert(await page.locator('#mlist li').count() > 0);
+    await page.locator('.mbtn[data-m=chest]').click();
+    assert.equal(await page.locator('#mlist li').count(), 0);
+    await page.locator('#mzb').click();
+    assert.equal(await page.locator('#mzg button').count(), 5);
+    await page.locator('#mzplay').click();
+    assert.equal(await page.locator('#mzplay').getAttribute('aria-pressed'), 'true');
+    await page.locator('#mzplay').click();
+    assert.equal(await page.locator('#mzplay').getAttribute('aria-pressed'), 'false');
+    await page.locator('#mzx').click();
+
+    await page.goto(address);
+    assert(await page.locator('.pro-hero').isVisible());
+    if (/iphone/i.test(device.userAgent || '')) {
+      assert(await page.locator('#install').isVisible());
+      await page.locator('#installok').click();
+      assert.equal(await page.locator('#install').isVisible(), false);
+    }
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.equal(await page.evaluate(() => localStorage.getItem('trk')), null);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await page.reload();
+    await page.locator('.pro-hero').waitFor();
+    await page.goto(address + '#d6');
+    assert(await page.locator('#d6 .motion-legend').first().isVisible());
+    assert.deepEqual(errors, []);
+    console.log(`${browser.browserType().name()} / ${device.viewport.width}px: ${done.total} cards, ${done.distinct} motions, and functional flows passed`);
+  } finally {
+    await context.close();
+  }
+}
+
+async function main() {
+  if (!process.env.BARNAMAJI_URL) await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = process.env.BARNAMAJI_URL || `http://127.0.0.1:${server.address().port}${basePath}`;
+  try {
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+    try {
+      await flows(browser, { viewport: { width: 1440, height: 900 } }, address);
+      await flows(browser, devices['iPhone 13'], address);
+    } finally {
+      await browser.close();
+    }
+    if (process.env.TEST_WEBKIT === '1') {
+      const safari = await webkit.launch();
+      try { await flows(safari, devices['iPhone 13'], address); }
+      finally { await safari.close(); }
+    }
+  } finally {
+    if (server.listening) server.close();
+  }
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; });
