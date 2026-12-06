@@ -8,7 +8,8 @@
   const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
   const players = new Map();
   let speed = 1;
-  let activePlayer;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = reduced.matches;
   let frame = 0;
   let previousTime;
   let trigger;
@@ -23,6 +24,108 @@
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
     parent?.append(node);
     return node;
+  }
+
+  const headArtwork = {
+    profile: {
+      contour: 'M-.83,.53 C-.99,.34 -1.03,-.13 -.92,-.51 C-.82,-.85 -.53,-1.02 -.17,-1.03 C.21,-1.04 .56,-.88 .68,-.59 Q.76,-.42 .76,-.19 Q.77,-.08 .88,.02 L1,.18 Q1.04,.26 .90,.30 L.83,.31 Q.86,.40 .79,.46 Q.84,.51 .76,.56 Q.79,.71 .68,.81 Q.52,.94 .34,.83 L.07,.68 Q-.05,.58 -.12,.5 Q-.45,.58 -.63,.75 Z',
+      hair: 'M-.85,.43 Q-.98,.22 -.96,-.15 C-.97,-.57 -.75,-.91 -.36,-1 Q.13,-1.13 .46,-.86 Q.61,-.74 .69,-.58 Q.39,-.73 .14,-.62 Q-.11,-.51 -.18,-.23 L-.32,.06 Q-.43,-.08 -.57,.02 Q-.67,.16 -.6,.31 Q-.69,.45 -.74,.58 Z',
+      details: 'M.45,-.22 Q.61,-.28 .74,-.19 M.48,-.1 Q.59,-.14 .67,-.09 M.61,.43 Q.71,.43 .79,.45 M-.28,.16 Q-.46,.01 -.5,.16 Q-.53,.33 -.38,.34 M-.36,.16 Q-.44,.15 -.42,.22',
+    },
+    front: {
+      contour: 'M-.79,-.19 C-.89,-.67 -.54,-1 0,-1 Q.81,-1.02 .79,-.19 Q.98,-.25 .94,.03 Q.9,.23 .77,.29 Q.72,.58 .43,.79 Q.19,1 0,1 Q-.19,1 -.43,.79 Q-.72,.58 -.77,.29 Q-.9,.23 -.94,.03 Q-.98,-.25 -.79,-.19 Z',
+      hair: 'M-.79,-.04 Q-1.02,-.56 -.64,-.87 C-.42,-1.08 .4,-1.12 .69,-.84 Q.99,-.56 .8,-.05 L.63,-.43 Q.23,-.49 -.16,-.62 Q-.4,-.45 -.62,-.39 Z',
+      details: 'M-.61,-.19 Q-.41,-.29 -.2,-.19 M.2,-.19 Q.41,-.29 .61,-.19 M-.57,-.06 Q-.41,-.13 -.26,-.06 M.26,-.06 Q.41,-.13 .57,-.06 M0,-.07 L-.11,.28 Q0,.35 .12,.28 M-.26,.53 Q0,.47 .26,.53 M-.14,.62 Q0,.65 .14,.62',
+    },
+    back: {
+      contour: 'M-.79,-.18 C-.92,-.69 -.53,-1 0,-1 Q.87,-1 .79,-.18 Q.94,-.23 .94,.02 Q.92,.22 .75,.28 Q.65,.61 .37,.74 L.3,.96 H-.3 L-.37,.74 Q-.65,.61 -.75,.28 Q-.92,.22 -.94,.02 Q-.94,-.23 -.79,-.18 Z',
+      hair: 'M-.77,.18 C-1.03,-.48 -.7,-.94 -.33,-1.03 Q.38,-1.15 .67,-.8 Q.97,-.48 .79,.15 L.67,.24 Q.52,.22 .44,.5 Q.23,.62 0,.66 Q-.24,.62 -.44,.5 Q-.52,.22 -.67,.24 Z',
+      details: 'M-.77,-.1 Q-.85,.02 -.79,.13 M.77,-.1 Q.85,.02 .79,.13 M-.33,.75 Q0,.85 .33,.75',
+    },
+  };
+
+  function drawHead(parent, view) {
+    const drawing = headArtwork[view];
+    const figure = element('g', { class: 'human-head' }, parent);
+    element('path', { class: 'sk', d: drawing.contour }, figure);
+    element('path', { class: 'hair', d: drawing.hair }, figure);
+    element('path', { class: 'head-details', d: drawing.details }, figure);
+    return figure;
+  }
+
+  function replaceHead(figure, rear) {
+    const hair = figure.querySelector('path.hair');
+    const head = hair?.previousElementSibling;
+    if (head?.localName !== 'ellipse' || !head.classList.contains('sk')) return;
+    const { cx, cy, rx, ry } = head;
+    const [x, y, width, height] = [cx, cy, rx, ry].map((length) => length.baseVal.value);
+    const profile = width >= 10;
+    const carrier = element('g', { transform: `translate(${x} 0)` });
+    const vertical = element('g', { transform: `translate(0 ${y})` }, carrier);
+    const scale = element('g', { transform: `scale(${width} ${height})` }, vertical);
+    const headArt = drawHead(scale, profile ? 'profile' : (rear ? 'back' : 'front'));
+    const nose = hair.nextElementSibling;
+    if (profile && nose?.matches('path.sk')) {
+      const points = nose.getAttribute('d')?.match(/^M[\d.,\s-]+L\s*(-?[\d.]+)[, ]+(-?[\d.]+)\s*L[^Z]+Z$/);
+      if (points) {
+        const angle = Math.atan2(Number(points[2]) - y, Number(points[1]) - x) * 180 / Math.PI;
+        headArt.setAttribute('transform', `rotate(${angle})`);
+        nose.remove();
+      }
+    }
+    followCenter(head, carrier, vertical);
+    head.replaceWith(carrier);
+    hair.remove();
+  }
+
+  function followCenter(ellipse, carrier, vertical) {
+    for (const track of ellipse.querySelectorAll('animate')) {
+      const axis = track.getAttribute('attributeName');
+      if (axis !== 'cx' && axis !== 'cy') continue;
+      const horizontal = axis === 'cx';
+      const movement = element('animateTransform', {
+        attributeName: 'transform', type: 'translate',
+        values: track.getAttribute('values').split(';').map((value) => horizontal ? `${value} 0` : `0 ${value}`).join(';'),
+      }, horizontal ? carrier : vertical);
+      for (const attr of ['dur', 'repeatCount', 'keyTimes']) {
+        if (track.hasAttribute(attr)) movement.setAttribute(attr, track.getAttribute(attr));
+      }
+    }
+  }
+
+  function drawGrip(parent) {
+    const hand = element('g', { class: 'human-hand' }, parent);
+    element('path', { class: 'sk', d: 'M-4,3 Q-5,1 -4,-2 L-3,-4 Q-2,-5 -1,-4 Q0,-5 1,-4 Q2,-4 3,-3 Q5,-2 4,1 L2,4 Q0,5 -4,3 Z' }, hand);
+    element('path', { class: 'anatomy-detail', d: 'M-3,-2 L-2,0 M-1,-3 L0,-.5 M1,-3 L2,-.5 M0,2 Q2,1 3,2' }, hand);
+    return hand;
+  }
+
+  function softenJoints(figure) {
+    for (const ellipse of figure.querySelectorAll('ellipse.sk')) {
+      const radius = ellipse.rx.baseVal.value;
+      if (radius === 10 && ellipse.ry.baseVal.value === 10) ellipse.classList.add('hip-contour');
+      if (radius < 4 || radius > 4.2) continue;
+      const carrier = element('g', { transform: `translate(${ellipse.cx.baseVal.value} 0)` });
+      const vertical = element('g', { transform: `translate(0 ${ellipse.cy.baseVal.value})` }, carrier);
+      drawGrip(vertical);
+      followCenter(ellipse, carrier, vertical);
+      ellipse.replaceWith(carrier);
+    }
+  }
+
+  function figureShading(defs) {
+    const colors = {
+      'figure-skin': ['--skin-light', '--skin-mid', '--skin-shadow'],
+      'figure-muscle': ['--muscle-light', '--muscle-mid', '--muscle-shadow'],
+      'figure-red': ['--red-light', '--plate-red', '--red-shadow'],
+      'figure-gold': ['--gold-light', '--plate-gold', '--gold-shadow'],
+    };
+    for (const [id, palette] of Object.entries(colors)) {
+      const gradient = element('radialGradient', { id, cx: '.36', cy: '.36', r: '.72' }, defs);
+      for (const [index, color] of palette.entries()) {
+        element('stop', { offset: [0, 0.57, 1][index], style: `stop-color:var(${color})` }, gradient);
+      }
+    }
   }
 
   function line(parent, className, thickness) {
@@ -82,11 +185,6 @@
     const pectorals = [...figure.querySelectorAll('path.hp')];
     const torso = figure.querySelector('path.sk[d^="M108.0,72.0"]');
     torso?.setAttribute('d', 'M108,72 Q116,68 125,69 Q130,74 135,69 Q144,68 152,72 C151,84 148,92 145,101 Q141,111 144,122 Q150,129 144,133 Q137,139 130,132 Q123,139 116,133 Q110,129 116,122 Q119,111 115,101 C112,92 109,84 108,72 Z');
-    const head = figure.querySelector('ellipse[cx="130.0"][cy="52.0"]');
-    head?.replaceWith(element('path', {
-      class: 'sk',
-      d: 'M120.5,50 C119.5,44 124,40 130,40 C136,40 140.5,44 139.5,50 L138.8,55 Q137.4,61 132,63 Q130,64 128,63 Q122.6,61 121.2,55 Z',
-    }));
     const poses = [
       'M129,75 Q122,73 113,75 Q116,83 121,86 Q125,87 129,82 Z',
       'M129,74 Q121,72 115,76 Q116,84 122,87 Q127,87 129,83 Z',
@@ -156,7 +254,7 @@
     }));
     const trunk = muscle(scene, 'mus', 28);
     const neck = muscle(scene, 'mus', 11);
-    const head = element('ellipse', { rx: 9, ry: 12, class: 'pro-joint' }, scene);
+    const head = drawHead(scene, 'profile');
     const dash = scene.querySelector('.pro-belt');
     return (time) => {
       const cycle = time / (elliptical ? 1.65 : 1.2);
@@ -189,8 +287,7 @@
       });
       trunk(hip, shoulder);
       neck(shoulder, [137, 43 + wobble]);
-      head.setAttribute('cx', 138);
-      head.setAttribute('cy', 36 + wobble);
+      head.setAttribute('transform', `translate(138 ${36 + wobble}) scale(9 12)`);
       if (dash) dash.style.strokeDashoffset = String(23 * (cycle % 1));
     };
   }
@@ -218,8 +315,9 @@
     });
     const torso = element('g', {}, scene);
     element('path', { class: 'sk', d: 'M98,77 Q105,69 121,68 L124,60 L136,60 L139,68 Q155,69 162,77 Q160,91 154,103 Q146,118 148,129 Q151,137 143,142 L117,142 Q109,137 112,129 Q114,118 106,103 Q100,91 98,77 Z' }, torso);
-    element('path', { class: 'sk', d: 'M119,55 Q117,43 124,39 Q130,35 136,39 Q143,43 141,55 Q140,62 135,64 L125,64 Q120,61 119,55 Z' }, torso);
-    element('path', { class: 'hair', d: 'M119,53 Q116,45 124,39 Q130,34 137,39 Q144,44 141,53 L138,50 Q136,56 130,56 Q124,56 122,50 Z' }, torso);
+    const head = drawHead(torso, 'back');
+    head.setAttribute('transform', 'translate(130 51) scale(11 12)');
+    element('path', { class: 'anatomy-detail', d: 'M104,79 Q115,76 122,73 M138,73 Q145,76 156,79 M114,95 Q120,101 126,107 M134,107 Q140,101 146,95 M120,129 Q126,133 130,132 Q134,133 140,129' }, torso);
     const lats = [-1, 1].map((side) => {
       const flank = element('g', { transform: `translate(130 0) scale(${side} 1)` }, torso);
       element('path', { class: 'mus', d: 'M1,69 Q4,65 6,62 Q10,72 23,74 Q17,76 15,84 Q9,89 1,100 Z M2,106 Q8,110 12,121 Q14,128 11,134 Q5,129 2,125 Z' }, flank);
@@ -236,7 +334,7 @@
     element('path', { class: 'abl', d: 'M130,65 Q128,94 130,129 M116,130 Q123,135 130,132 Q137,135 144,130' }, torso);
     const bar = element('path', { class: 'pulldown-bar' }, scene);
     scene.insertBefore(bar, torso);
-    const grips = [-1, 1].map(() => element('rect', { width: 8, height: 5, rx: 2.3, class: 'sk' }, scene));
+    const grips = [-1, 1].map(() => drawGrip(scene));
     const ease = (t) => t * t * (3 - 2 * t);
     return (time) => {
       const effort = time < 1.25 ? ease(time / 1.25) : time <= 1.8 ? 1 : ease(Math.max(0, (4.2 - time) / 2.4));
@@ -249,8 +347,7 @@
         const elbow = joint(shoulder, wrist, 27, 29, side);
         upper(shoulder, elbow);
         lower(elbow, wrist);
-        grips[index].setAttribute('x', wrist[0] - 4);
-        grips[index].setAttribute('y', wrist[1] - 2);
+        grips[index].setAttribute('transform', `translate(${wrist.join(' ')}) scale(${side} 1)`);
         lats[index](effort);
       });
     };
@@ -279,6 +376,8 @@
       figure.removeAttribute('id');
       const pecDeck = source.id === 'mv-pec_deck';
       shapeDeltoids(figure, pecDeck);
+      replaceHead(figure, source.id === 'mv-reverse_pec');
+      softenJoints(figure);
       if (pecDeck) {
         pecFibers(figure);
         svg.setAttribute('viewBox', '34 22 192 172');
@@ -287,7 +386,7 @@
       duration = parseFloat(figure.querySelector('animate')?.getAttribute('dur')) || 3.6;
       render = (time) => svg.setCurrentTime(time);
     }
-    const player = { svg, time: 0, duration, render, playing: false };
+    const player = { svg, time: 0, duration, render, paused: false };
     players.set(svg, player);
     render(0);
     if (!svg.closest('#zoom')) {
@@ -304,10 +403,10 @@
       seek.value = '0';
       seek.setAttribute('aria-label', 'موضع الحركة');
       seek.addEventListener('input', () => {
-        if (activePlayer) stop(activePlayer);
+        player.paused = true;
         player.time = Number(seek.value);
         player.render(player.time);
-        showPlayer(player);
+        updateControls();
       });
       transport.append(play, seek);
       svg.after(transport);
@@ -333,61 +432,60 @@
     for (const svg of players.keys()) {
       if (!svg.isConnected) players.delete(svg);
     }
-    if (activePlayer && (!activePlayer.svg.isConnected || !activePlayer.svg.getClientRects().length)) {
-      stop(activePlayer);
-    }
+    updateControls();
+    schedule();
+  }
+
+  function canPlay(player) {
+    return !paused && !player.paused && (!zoom.classList.contains('open') || zoom.contains(player.svg));
   }
 
   function showPlayer(player) {
     if (!player.play) return;
-    player.play.textContent = player.playing ? 'إيقاف' : (player.time >= player.duration ? 'إعادة العرض' : 'تشغيل الحركة');
-    player.play.setAttribute('aria-pressed', String(player.playing));
+    const playing = canPlay(player);
+    player.play.textContent = playing ? 'إيقاف' : 'تشغيل الحركة';
+    player.play.setAttribute('aria-pressed', String(playing));
     player.seek.value = String(player.time);
   }
 
-  function stop(player) {
-    player.playing = false;
-    if (activePlayer === player) activePlayer = undefined;
-    cancelAnimationFrame(frame);
-    frame = 0;
-    previousTime = undefined;
-    showPlayer(player);
+  function toggle(player) {
+    if (canPlay(player)) {
+      player.paused = true;
+    } else {
+      paused = false;
+      player.paused = false;
+    }
     updateControls();
+    schedule();
   }
 
-  function toggle(player) {
-    if (!player) return;
-    if (player.playing) {
-      stop(player);
-      return;
-    }
-    if (activePlayer) stop(activePlayer);
-    if (player.time >= player.duration) player.time = 0;
-    activePlayer = player;
-    player.playing = true;
-    showPlayer(player);
-    updateControls();
-    frame = requestAnimationFrame(tick);
+  function schedule() {
+    if (!paused && !frame) frame = requestAnimationFrame(tick);
   }
 
   function tick(now) {
-    const player = activePlayer;
-    if (!player) return;
     const delta = previousTime === undefined ? 0 : Math.min((now - previousTime) / 1000, 0.05);
     previousTime = now;
-    player.time = Math.min(player.duration, player.time + delta * speed);
-    player.render(player.time);
-    showPlayer(player);
-    if (player.time >= player.duration) stop(player);
-    else frame = requestAnimationFrame(tick);
+    let active = false;
+    for (const player of players.values()) {
+      if (!canPlay(player)) continue;
+      const rect = player.svg.getBoundingClientRect();
+      if (!rect.height || rect.bottom < 0 || rect.top > innerHeight) continue;
+      active = true;
+      player.time = (player.time + delta * speed) % player.duration;
+      player.render(player.time);
+      if (player.seek) player.seek.value = String(player.time);
+    }
+    frame = active ? requestAnimationFrame(tick) : 0;
+    if (!frame) previousTime = undefined;
   }
 
   function updateControls() {
+    for (const player of players.values()) showPlayer(player);
     for (const bar of controls) {
       const button = bar.querySelector('button');
-      const playing = bar.closest('#zoom') ? activePlayer?.svg.closest('#zoom') : activePlayer;
-      button.textContent = playing ? 'إيقاف الحركة' : 'تشغيل الحركة';
-      button.setAttribute('aria-pressed', String(!playing));
+      button.textContent = paused ? 'تشغيل الحركة' : 'إيقاف الحركة';
+      button.setAttribute('aria-pressed', String(paused));
       bar.querySelector('select').value = String(speed);
     }
   }
@@ -396,13 +494,12 @@
     bar.innerHTML = '<button type="button">إيقاف الحركة</button><label>السرعة <select>' +
       speeds.map((rate) => `<option value="${rate}">${rate}×</option>`).join('') + '</select></label>';
     bar.querySelector('button').addEventListener('click', () => {
-      const modal = bar.closest('#zoom');
-      const candidates = [...players.values()].filter(({ svg }) => {
-        if (modal) return modal.contains(svg);
-        const rect = svg.getBoundingClientRect();
-        return rect.height && rect.bottom > 0 && rect.top < innerHeight;
-      });
-      toggle(modal ? candidates[0] : activePlayer || candidates[0]);
+      paused = !paused;
+      if (!paused) {
+        for (const player of players.values()) player.paused = false;
+      }
+      updateControls();
+      schedule();
     });
     bar.querySelector('select').addEventListener('change', (event) => {
       speed = Number(event.target.value);
@@ -414,7 +511,6 @@
   function open(card, button) {
     const figure = card.querySelector('.view.on svg');
     if (!figure) return;
-    if (activePlayer) stop(activePlayer);
     const copy = figure.cloneNode(true);
     if (figure.classList.contains('an') && players.has(figure)) {
       const key = card.dataset.motion;
@@ -435,7 +531,6 @@
 
   function close() {
     if (!zoom.classList.contains('open')) return;
-    if (activePlayer?.svg.closest('#zoom')) stop(activePlayer);
     zoom.classList.remove('open');
     zoomFigure.replaceChildren();
     refresh();
@@ -443,7 +538,14 @@
     trigger.focus();
   }
 
-  document.getElementById('mv-chest_press').ownerSVGElement.pauseAnimations();
+  const assets = document.getElementById('mv-chest_press').ownerSVGElement;
+  figureShading(assets.querySelector('defs'));
+  assets.pauseAnimations();
+  reduced.addEventListener('change', (event) => {
+    paused = event.matches;
+    updateControls();
+    schedule();
+  });
 
   for (const card of cards) {
     const movement = card.querySelector('.vm use');

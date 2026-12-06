@@ -166,3 +166,30 @@ html:has(body.r-m6) { scroll-padding-top:var(--library-offset, 170px); }
   vector-effect:non-scaling-stroke;
   stroke-width:.8px;
 }
+
+body {
+  --plate-red:light-dark(#bc4054,#f47d90);
+  --plate-gold:light-dark(#d1933b,#ebbb74);
+  --skin-light:light-dark(#fff7e9,#cbb8a6);
+  --skin-mid:light-dark(#e9cdb5,#8d7768);
+  --skin-shadow:light-dark(#bc9580,#4d403d);
+  --muscle-light:light-dark(#e8bfae,#d6a493);
+  --muscle-mid:light-dark(#c48f80,#9d695c);
+  --muscle-shadow:light-dark(#9c6a60,#67473f);
+  --red-light:light-dark(#e47b84,#fa96a1);
+  --red-shadow:light-dark(#922f46,#94394c);
+  --gold-light:light-dark(#ecc480,#f9d492);
+  --gold-shadow:light-dark(#a36930,#aa733b);
+}
+.anatomical-plate :is(.sk,.skf) { fill:url(#figure-skin); stroke-width:.42; }
+.anatomical-plate :is(.mus,.musf) { fill:url(#figure-muscle); stroke-width:.36; }
+.anatomical-plate :is(.hp,.hpf) { fill:url(#figure-red); }
+.anatomical-plate :is(.hs,.hsf) { fill:url(#figure-gold); }
+.anatomical-plate .human-head .hair { fill:light-dark(#58423d,#42342e); }
+.anatomical-plate .human-head > path,
+.anatomical-plate .anatomy-detail { vector-effect:non-scaling-stroke; stroke-width:.7px; }
+.anatomical-plate :is(.head-details,.anatomy-detail) {
+  stroke:var(--plate-outline); stroke-linecap:round; fill:none; opacity:.8;
+}
+.anatomical-plate .hip-contour { stroke:var(--skin-shadow); stroke-width:.28; }
+.anatomical-plate .human-hand .anatomy-detail { stroke-width:.6px; }

@@ -67,9 +67,10 @@ async function catalog(page, address) {
           seek.value = '4.2';
           seek.dispatchEvent(new Event('input'));
           if (Number(cable.getAttribute('y2')) !== start) throw Error('Pulldown must return to its starting position');
-        } else if (!motion.querySelector('.pro-joint') || !motion.querySelector('.plate-fiber')) {
+        } else if (!motion.querySelector('.human-head') || !motion.querySelector('.plate-fiber')) {
           throw Error('Missing anatomical cardio rig');
         }
+        if (!motion.querySelector('.human-head .head-details')) throw Error('Missing illustrated human figure');
         if (card.dataset.motion === 'pec_deck') {
           const pectorals = [...motion.querySelectorAll('.hp animate[attributeName="d"]')];
           if (pectorals.length !== 2 || pectorals.some((track) => new Set(track.getAttribute('values').split(';')).size < 2)) {
@@ -141,8 +142,19 @@ async function flows(browser, device, address) {
     const diagram = item.locator('.ttip svg.anatomical-plate');
     assert.equal(await diagram.evaluate((svg) => svg.getCurrentTime()), 0);
     const transport = item.locator('.plate-transport');
+    await transport.locator('input').evaluate((seek) => {
+      seek.value = String(Number(seek.max) - 0.1);
+      seek.dispatchEvent(new Event('input'));
+    });
     await transport.locator('button').click();
-    await transport.locator('button').getByText('إعادة العرض', { exact: true }).waitFor();
+    await page.waitForFunction(() => {
+      const playing = [...document.querySelectorAll('.ttip .plate-transport button')].find(
+        (button) => button.getClientRects().length && button.getAttribute('aria-pressed') === 'true'
+      );
+      const time = Number(playing?.nextElementSibling.value);
+      return time > 0.1 && time < 1;
+    });
+    await transport.locator('button').click();
     assert.equal(await transport.locator('button').getAttribute('aria-pressed'), 'false');
     await item.locator('.altb').click();
     await item.locator('.talt .gpi').first().click();
@@ -152,6 +164,14 @@ async function flows(browser, device, address) {
     await page.locator('#rpdel').click();
     assert.equal(await item.locator('.sb.on').count(), 0);
     assert.equal(await page.locator('.tdp select').inputValue(), '2');
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(address + '#d2');
+    const animated = page.locator('#d2 .ex[data-motion=seated_row]').first();
+    await animated.locator('[data-v=m]').click();
+    await animated.locator('.vm svg').scrollIntoViewIfNeeded();
+    await animated.locator('.plate-transport button[aria-pressed=true]').waitFor();
+    await page.waitForFunction(() => document.querySelector('#d2 [data-motion=seated_row] .vm svg').getCurrentTime() > 0.2);
 
     await page.goto(address + '#track');
     for (const [date, weight] of [['2026-11-20', '68.2'], ['2026-11-27', '67.8']]) {
