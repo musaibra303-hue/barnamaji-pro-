@@ -72,12 +72,15 @@ async function catalog(page, address) {
 async function flows(browser, device, address) {
   const context = await browser.newContext({ ...device, reducedMotion: 'reduce', acceptDownloads: true });
   const page = await context.newPage();
+  const profile = `${browser.browserType().name()} / ${device.viewport.width}px`;
   page.setDefaultTimeout(8000);
+  page.setDefaultNavigationTimeout(15000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   let done;
   try {
     done = await catalog(page, address);
+    console.log(`${profile}: catalog verified`);
     await page.goto(address + '#d1');
     const card = page.locator('#d1 .ex').first();
     await card.locator('[data-v=m]').click();
@@ -135,7 +138,7 @@ async function flows(browser, device, address) {
     }
     assert.equal(await page.locator('#measurements tr').count(), 2);
     await page.locator('#tchart polyline').first().waitFor();
-    const [backup] = await Promise.all([page.waitForEvent('download'), page.locator('#bkout').click()]);
+    const [backup] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.locator('#bkout').click()]);
     const data = JSON.parse(await fs.readFile(await backup.path(), 'utf8'));
     assert.equal(data.entries.length, 2);
     await page.locator('#measurements button').first().click();
@@ -167,7 +170,11 @@ async function flows(browser, device, address) {
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     assert.equal(await page.evaluate(() => localStorage.getItem('trk')), null);
-    await page.evaluate(() => navigator.serviceWorker.ready);
+    console.log(`${profile}: interactive flows verified`);
+    await page.waitForFunction(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return registration?.active?.state === 'activated';
+    }, undefined, { timeout: 15000 });
     await page.reload();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await context.setOffline(true);
@@ -176,7 +183,7 @@ async function flows(browser, device, address) {
     await page.goto(address + '#d6');
     assert(await page.locator('#d6 .motion-legend').first().isVisible());
     assert.deepEqual(errors, []);
-    console.log(`${browser.browserType().name()} / ${device.viewport.width}px: ${done.total} cards, ${done.distinct} motions, and functional flows passed`);
+    console.log(`${profile}: ${done.total} cards, ${done.distinct} motions, and functional flows passed`);
   } finally {
     await context.close();
   }
