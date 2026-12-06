@@ -57,6 +57,16 @@ async function catalog(page, address) {
           // Native SVG must accept and advance the timeline for every pose template.
           motion.setCurrentTime(0.75);
           if (Math.abs(motion.getCurrentTime() - 0.75) > 0.05) throw Error('Invalid timeline');
+        } else if (card.dataset.motion === 'lat_pulldown') {
+          const cable = motion.querySelector('.cable');
+          const start = Number(cable.getAttribute('y2'));
+          const seek = card.querySelector('.plate-transport input');
+          seek.value = '1.25';
+          seek.dispatchEvent(new Event('input'));
+          if (Number(cable.getAttribute('y2')) - start < 45) throw Error('Pulldown must lower the bar');
+          seek.value = '4.2';
+          seek.dispatchEvent(new Event('input'));
+          if (Number(cable.getAttribute('y2')) !== start) throw Error('Pulldown must return to its starting position');
         } else if (!motion.querySelector('.pro-joint') || !motion.querySelector('.plate-fiber')) {
           throw Error('Missing anatomical cardio rig');
         }
@@ -128,6 +138,12 @@ async function flows(browser, device, address) {
     await item.locator('.tipb').click();
     await item.locator('.ttip svg.anatomical-plate g').first().waitFor();
     await item.locator('.ttip .plate-legend').waitFor();
+    const diagram = item.locator('.ttip svg.anatomical-plate');
+    assert.equal(await diagram.evaluate((svg) => svg.getCurrentTime()), 0);
+    const transport = item.locator('.plate-transport');
+    await transport.locator('button').click();
+    await transport.locator('button').getByText('إعادة العرض', { exact: true }).waitFor();
+    assert.equal(await transport.locator('button').getAttribute('aria-pressed'), 'false');
     await item.locator('.altb').click();
     await item.locator('.talt .gpi').first().click();
     assert(await page.locator('#gz.open img').isVisible());

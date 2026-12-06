@@ -4,12 +4,11 @@
   const zoom = document.getElementById('zoom');
   const zoomFigure = document.getElementById('zf');
   const closeButton = document.getElementById('zc');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const controls = [...document.querySelectorAll('[data-motion-controls]')];
   const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
   const players = new Map();
   let speed = 1;
-  let paused = reduced.matches;
+  let activePlayer;
   let frame = 0;
   let previousTime;
   let trigger;
@@ -39,7 +38,7 @@
   // The plate uses the same joints as the performance diagram. The
   // muscle belly and its fibers move as one shape around those joints.
   function muscle(parent, tone, width) {
-    const part = element('g', {}, parent);
+    const part = element('g', { class: 'plate-limb' }, parent);
     element('path', {
       class: 'sk',
       d: 'M -0.06,0 Q .12,-.42 .38,-.48 Q .68,-.55 .94,-.13 Q 1.06,0 .97,.15 Q .7,.47 .43,.43 Q .13,.36 -.06,0 Z',
@@ -196,6 +195,67 @@
     };
   }
 
+  function pulldown(svg) {
+    svg.setAttribute('viewBox', '40 5 180 190');
+    svg.setAttribute('aria-label', 'السحب الأمامي العالي من الخلف، عضلات الظهر العريضة بالأحمر');
+    const scene = element('g', { class: 'pulldown-diagram' }, svg);
+    const equipment = element('g', {}, scene);
+    line(equipment, 'frame', 1)([130, 10], [130, 17]);
+    element('circle', { cx: 130, cy: 15, r: 4, class: 'pulldown-pulley' }, equipment);
+    line(equipment, 'floor', 1)([50, 185], [210, 185]);
+    line(equipment, 'frame', 1)([130, 150], [130, 185]);
+    element('path', { class: 'padsoft', d: 'M102,142 Q130,138 158,142 L157,150 Q130,155 103,150 Z' }, equipment);
+    const cable = line(equipment, 'cable', 1.2);
+    const hips = element('g', {}, scene);
+    for (const side of [-1, 1]) {
+      const leg = element('g', { transform: `translate(130 0) scale(${side} 1)` }, hips);
+      element('path', {class: 'sk', d: 'M9,125 Q20,120 28,131 Q35,142 26,156 Q24,167 22,176 Q29,179 25,183 L12,183 Q9,181 12,175 Q12,165 15,154 Q8,145 9,125 Z'}, leg);
+      element('path', {class: 'mus', d: 'M18,153 Q25,157 20,173 Q15,176 15,172 Q15,162 18,153 Z M13,131 Q24,127 26,136 Q26,144 17,148 Q11,141 13,131 Z'}, leg);
+    }
+    const arms = [-1, 1].map((side) => {
+      const layer = element('g', {}, scene);
+      return { side, upper: muscle(layer, 'hs', 13), lower: muscle(layer, 'hs', 10) };
+    });
+    const torso = element('g', {}, scene);
+    element('path', { class: 'sk', d: 'M98,77 Q105,69 121,68 L124,60 L136,60 L139,68 Q155,69 162,77 Q160,91 154,103 Q146,118 148,129 Q151,137 143,142 L117,142 Q109,137 112,129 Q114,118 106,103 Q100,91 98,77 Z' }, torso);
+    element('path', { class: 'sk', d: 'M119,55 Q117,43 124,39 Q130,35 136,39 Q143,43 141,55 Q140,62 135,64 L125,64 Q120,61 119,55 Z' }, torso);
+    element('path', { class: 'hair', d: 'M119,53 Q116,45 124,39 Q130,34 137,39 Q144,44 141,53 L138,50 Q136,56 130,56 Q124,56 122,50 Z' }, torso);
+    const lats = [-1, 1].map((side) => {
+      const flank = element('g', { transform: `translate(130 0) scale(${side} 1)` }, torso);
+      element('path', { class: 'mus', d: 'M1,69 Q4,65 6,62 Q10,72 23,74 Q17,76 15,84 Q9,89 1,100 Z M2,106 Q8,110 12,121 Q14,128 11,134 Q5,129 2,125 Z' }, flank);
+      element('path', { class: 'hs', d: 'M24,74 Q28,72 32,77 Q34,83 28,88 Q26,85 21,82 Q22,77 24,74 Z' }, flank);
+      const lat = element('path', { class: 'hp' }, flank);
+      const fibers = element('path', { class: 'fibp' }, flank);
+      return (effort) => {
+        const top = 86 + 6 * effort;
+        const edge = 27 + 2 * effort;
+        lat.setAttribute('d', `M ${edge},${top} Q 26,97 21,110 Q 15,122 6,128 Q 10,118 9,109 Q 11,101 14,97 Q 21,95 ${edge},${top} Z`);
+        fibers.setAttribute('d', `M ${edge - 1},${top + 3} Q 18,102 12,121 M ${edge - 3},${top + 5} Q 20,106 14,117 M ${edge - 5},${top + 7} Q 16,104 14,111`);
+      };
+    });
+    element('path', { class: 'abl', d: 'M130,65 Q128,94 130,129 M116,130 Q123,135 130,132 Q137,135 144,130' }, torso);
+    const bar = element('path', { class: 'pulldown-bar' }, scene);
+    scene.insertBefore(bar, torso);
+    const grips = [-1, 1].map(() => element('rect', { width: 8, height: 5, rx: 2.3, class: 'sk' }, scene));
+    const ease = (t) => t * t * (3 - 2 * t);
+    return (time) => {
+      const effort = time < 1.25 ? ease(time / 1.25) : time <= 1.8 ? 1 : ease(Math.max(0, (4.2 - time) / 2.4));
+      const barY = 29 + 50 * effort;
+      cable([130, 15], [130, barY]);
+      bar.setAttribute('d', `M 72,${barY + 4} L 81,${barY} H 179 L 188,${barY + 4}`);
+      arms.forEach(({ side, upper, lower }, index) => {
+        const shoulder = [130 + side * 26, 78];
+        const wrist = [130 + side * 47, barY + 2];
+        const elbow = joint(shoulder, wrist, 27, 29, side);
+        upper(shoulder, elbow);
+        lower(elbow, wrist);
+        grips[index].setAttribute('x', wrist[0] - 4);
+        grips[index].setAttribute('y', wrist[1] - 2);
+        lats[index](effort);
+      });
+    };
+  }
+
   function mount(svg) {
     const reference = svg.querySelector('use')?.getAttribute('href');
     if (!reference?.startsWith('#mv-')) return;
@@ -207,8 +267,13 @@
     const walking = source.id === 'mv-treadmill';
     const elliptical = source.id === 'mv-elliptical';
     let render;
-    if (walking || elliptical) {
+    let duration;
+    if (source.id === 'mv-lat_pulldown') {
+      render = pulldown(svg);
+      duration = 4.2;
+    } else if (walking || elliptical) {
       render = cardio(svg, elliptical);
+      duration = elliptical ? 1.65 : 1.2;
     } else {
       const figure = source.cloneNode(true);
       figure.removeAttribute('id');
@@ -219,10 +284,37 @@
         svg.setAttribute('viewBox', '34 22 192 172');
       }
       svg.append(figure);
+      duration = parseFloat(figure.querySelector('animate')?.getAttribute('dur')) || 3.6;
       render = (time) => svg.setCurrentTime(time);
     }
-    players.set(svg, { time: 0, render });
+    const player = { svg, time: 0, duration, render, playing: false };
+    players.set(svg, player);
     render(0);
+    if (!svg.closest('#zoom')) {
+      const transport = document.createElement('div');
+      transport.className = 'plate-transport';
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.addEventListener('click', () => toggle(player));
+      const seek = document.createElement('input');
+      seek.type = 'range';
+      seek.min = '0';
+      seek.max = String(duration);
+      seek.step = '0.01';
+      seek.value = '0';
+      seek.setAttribute('aria-label', 'موضع الحركة');
+      seek.addEventListener('input', () => {
+        if (activePlayer) stop(activePlayer);
+        player.time = Number(seek.value);
+        player.render(player.time);
+        showPlayer(player);
+      });
+      transport.append(play, seek);
+      svg.after(transport);
+      player.play = play;
+      player.seek = seek;
+      showPlayer(player);
+    }
     if (svg.classList.contains('tan')) {
       const legend = document.createElement('div');
       legend.className = 'motion-legend plate-legend';
@@ -230,7 +322,7 @@
       legend.innerHTML = stretch
         ? '<span class="primary">موضع الإطالة الأساسي</span><span class="secondary">موضع الإطالة الثانوي</span>'
         : '<span class="primary">عضلة أساسية</span><span class="secondary">عضلة مساعدة</span>';
-      svg.after(legend);
+      svg.parentElement.querySelector('.plate-transport').after(legend);
     }
   }
 
@@ -241,37 +333,62 @@
     for (const svg of players.keys()) {
       if (!svg.isConnected) players.delete(svg);
     }
-    if (!paused && !frame) frame = requestAnimationFrame(tick);
+    if (activePlayer && (!activePlayer.svg.isConnected || !activePlayer.svg.getClientRects().length)) {
+      stop(activePlayer);
+    }
+  }
+
+  function showPlayer(player) {
+    if (!player.play) return;
+    player.play.textContent = player.playing ? 'إيقاف' : (player.time >= player.duration ? 'إعادة العرض' : 'تشغيل الحركة');
+    player.play.setAttribute('aria-pressed', String(player.playing));
+    player.seek.value = String(player.time);
+  }
+
+  function stop(player) {
+    player.playing = false;
+    if (activePlayer === player) activePlayer = undefined;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    previousTime = undefined;
+    showPlayer(player);
+    updateControls();
+  }
+
+  function toggle(player) {
+    if (!player) return;
+    if (player.playing) {
+      stop(player);
+      return;
+    }
+    if (activePlayer) stop(activePlayer);
+    if (player.time >= player.duration) player.time = 0;
+    activePlayer = player;
+    player.playing = true;
+    showPlayer(player);
+    updateControls();
+    frame = requestAnimationFrame(tick);
   }
 
   function tick(now) {
+    const player = activePlayer;
+    if (!player) return;
     const delta = previousTime === undefined ? 0 : Math.min((now - previousTime) / 1000, 0.05);
     previousTime = now;
-    let active = false;
-    for (const [svg, player] of players) {
-      const rect = svg.getBoundingClientRect();
-      if (!rect.height || rect.bottom < 0 || rect.top > innerHeight) continue;
-      active = true;
-      player.time += delta * speed;
-      player.render(player.time);
-    }
-    frame = active && !paused ? requestAnimationFrame(tick) : 0;
-    if (!frame) previousTime = undefined;
+    player.time = Math.min(player.duration, player.time + delta * speed);
+    player.render(player.time);
+    showPlayer(player);
+    if (player.time >= player.duration) stop(player);
+    else frame = requestAnimationFrame(tick);
   }
 
   function updateControls() {
     for (const bar of controls) {
       const button = bar.querySelector('button');
-      button.textContent = paused ? 'تشغيل الحركة' : 'إيقاف الحركة';
-      button.setAttribute('aria-pressed', String(paused));
+      const playing = bar.closest('#zoom') ? activePlayer?.svg.closest('#zoom') : activePlayer;
+      button.textContent = playing ? 'إيقاف الحركة' : 'تشغيل الحركة';
+      button.setAttribute('aria-pressed', String(!playing));
       bar.querySelector('select').value = String(speed);
-    }
-    if (paused) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      previousTime = undefined;
-    } else {
-      refresh();
     }
   }
 
@@ -279,8 +396,13 @@
     bar.innerHTML = '<button type="button">إيقاف الحركة</button><label>السرعة <select>' +
       speeds.map((rate) => `<option value="${rate}">${rate}×</option>`).join('') + '</select></label>';
     bar.querySelector('button').addEventListener('click', () => {
-      paused = !paused;
-      updateControls();
+      const modal = bar.closest('#zoom');
+      const candidates = [...players.values()].filter(({ svg }) => {
+        if (modal) return modal.contains(svg);
+        const rect = svg.getBoundingClientRect();
+        return rect.height && rect.bottom > 0 && rect.top < innerHeight;
+      });
+      toggle(modal ? candidates[0] : activePlayer || candidates[0]);
     });
     bar.querySelector('select').addEventListener('change', (event) => {
       speed = Number(event.target.value);
@@ -292,6 +414,7 @@
   function open(card, button) {
     const figure = card.querySelector('.view.on svg');
     if (!figure) return;
+    if (activePlayer) stop(activePlayer);
     const copy = figure.cloneNode(true);
     if (figure.classList.contains('an') && players.has(figure)) {
       const key = card.dataset.motion;
@@ -312,6 +435,7 @@
 
   function close() {
     if (!zoom.classList.contains('open')) return;
+    if (activePlayer?.svg.closest('#zoom')) stop(activePlayer);
     zoom.classList.remove('open');
     zoomFigure.replaceChildren();
     refresh();
@@ -393,10 +517,6 @@
   };
   new ResizeObserver(measureHeader).observe(libraryHeader);
   measureHeader();
-  reduced.addEventListener('change', (event) => {
-    paused = event.matches;
-    updateControls();
-  });
   updateRoute();
   updateControls();
 })();
