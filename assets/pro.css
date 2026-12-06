@@ -111,3 +111,39 @@ html:has(body.r-m6) { scroll-padding-top:var(--library-offset, 170px); }
   .mdays a { display:grid; place-items:center; padding-inline:3px; font-size:clamp(11px,3.1vw,14px); white-space:nowrap; }
   .library-heading h2 { font-size:21px; }
 }
+
+/* Anatomical motion plates use contours, tendons and fiber lines on a quiet ground. */
+.anatomical-plate {
+  --plate-paper: light-dark(#fcfaf5,#1a2420);
+  --plate-outline: light-dark(#665d57,#c4bbb0);
+  --plate-skin: light-dark(#f0e7db,#645951);
+  --plate-muscle: light-dark(#c69f92,#976e65);
+  --plate-equipment: light-dark(#927e6c,#b4a18f);
+  --plate-red: light-dark(#bc4054,#f47d90);
+  --plate-gold: light-dark(#d1933b,#ebbb74);
+}
+.ex .vm .anatomical-plate, #zoom .zf .anatomical-plate, .ttip .anatomical-plate {
+  background: var(--plate-paper);
+}
+.ttip .anatomical-plate { width:100%; max-width:420px; }
+.anatomical-plate :is(.sk,.skf,.pro-joint) { fill:var(--plate-skin); stroke:var(--plate-outline); stroke-width:.55; }
+.anatomical-plate :is(.mus,.musf) { fill:var(--plate-muscle); stroke:var(--plate-outline); stroke-width:.4; }
+.anatomical-plate .hair { fill:var(--plate-muscle); stroke:var(--plate-outline); stroke-width:.4; }
+.anatomical-plate :is(.hp,.hpf) { fill:var(--plate-red); stroke:light-dark(#832138,#ffb2be); stroke-width:.65; }
+.anatomical-plate :is(.hs,.hsf) { fill:var(--plate-gold); stroke:light-dark(#86541e,#f9d5a1); stroke-width:.6; }
+.anatomical-plate :is(.fib,.fibp,.fibs,.abl,.plate-fiber) {
+  fill:none; stroke:var(--plate-outline); opacity:.78; stroke-linecap:round; stroke-width:.39;
+}
+.anatomical-plate .fibp { stroke:light-dark(#781d2d,#631523); }
+.anatomical-plate .plate-fiber { vector-effect:non-scaling-stroke; stroke-width:.65px; }
+.anatomical-plate :is(.frame,.floor,.pro-belt) {
+  stroke:var(--plate-equipment); stroke-width:1; opacity:.52;
+}
+.anatomical-plate :is(.pad,.padc,.padsoft,.stack,.mach,.box) { fill:var(--plate-equipment); opacity:.24; }
+.anatomical-plate :is(.pad,.pulley) { stroke:var(--plate-equipment); stroke-width:1.5; }
+.anatomical-plate :is(.cable,.grip,.weight) { opacity:.65; }
+.plate-legend { padding-block:0 8px; }
+.anatomical-plate .plate-deltoid > :is(.hp,.hs,.hpf,.hsf) {
+  vector-effect:non-scaling-stroke;
+  stroke-width:.8px;
+}

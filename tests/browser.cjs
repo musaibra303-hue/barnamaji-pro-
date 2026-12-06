@@ -50,15 +50,21 @@ async function catalog(page, address) {
         const tab = card.querySelector('[data-v=m]');
         tab.click();
         const motion = card.querySelector('.vm.on svg');
-        if (!motion.firstElementChild || motion.firstElementChild.tagName.toLowerCase() !== 'g') {
+        if (!motion.classList.contains('anatomical-plate') || motion.firstElementChild?.tagName.toLowerCase() !== 'g') {
           throw Error('Missing motion ' + card.dataset.motion);
         }
         if (motion.querySelector('animate')) {
           // Native SVG must accept and advance the timeline for every pose template.
           motion.setCurrentTime(0.75);
           if (Math.abs(motion.getCurrentTime() - 0.75) > 0.05) throw Error('Invalid timeline');
-        } else if (!motion.querySelector('.pro-joint')) {
-          throw Error('Missing cardio rig');
+        } else if (!motion.querySelector('.pro-joint') || !motion.querySelector('.plate-fiber')) {
+          throw Error('Missing anatomical cardio rig');
+        }
+        if (card.dataset.motion === 'pec_deck') {
+          const pectorals = [...motion.querySelectorAll('.hp animate[attributeName="d"]')];
+          if (pectorals.length !== 2 || pectorals.some((track) => new Set(track.getAttribute('values').split(';')).size < 2)) {
+            throw Error('Pectoral contours must move through the fly');
+          }
         }
         card.querySelector('[data-v=a]').click();
       }
@@ -119,7 +125,8 @@ async function flows(browser, device, address) {
     await page.locator('#tdsel [data-d="1"]').click();
     assert.equal(await item.locator('input').inputValue(), '21.5');
     await item.locator('.tipb').click();
-    await item.locator('.ttip svg g').first().waitFor();
+    await item.locator('.ttip svg.anatomical-plate g').first().waitFor();
+    await item.locator('.ttip .plate-legend').waitFor();
     await item.locator('.altb').click();
     await item.locator('.talt .gpi').first().click();
     assert(await page.locator('#gz.open img').isVisible());
