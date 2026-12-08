@@ -366,11 +366,18 @@
     input.value = english;
     input.dir = 'ltr';
     input.required = true;
-    input.setAttribute('aria-label', 'اسم التمرين بالإنجليزي للبحث في تيك توك');
+    input.setAttribute('aria-label', 'اسم التمرين بالإنجليزي للبحث عن فيديو');
     const submit = document.createElement('button');
     submit.type = 'submit';
     submit.textContent = 'ابحث في تيك توك';
-    form.append(input, submit);
+    const youtube = document.createElement('button');
+    youtube.type = 'submit';
+    youtube.formAction = 'https://www.youtube.com/results';
+    youtube.textContent = 'ابحث في يوتيوب';
+    form.addEventListener('submit', (event) => {
+      input.name = event.submitter === youtube ? 'search_query' : 'q';
+    });
+    form.append(input, submit, youtube);
     return form;
   }
 
@@ -636,8 +643,7 @@
     const english = englishSearchNames[card.dataset.motion] || card.querySelector('.en')?.textContent.trim();
     if (english) {
       englishByMotion.set(card.dataset.motion, english);
-      const oldLink = card.querySelector('a[href*="tiktok.com"]');
-      oldLink?.remove();
+      card.querySelectorAll('.lk a[href*="tiktok.com"], .lk a[href*="youtube.com"]').forEach((link) => link.remove());
       const links = card.querySelector('.lk');
       links?.after(searchForm(english));
     }

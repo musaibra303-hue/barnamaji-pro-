@@ -181,6 +181,17 @@ async function flows(browser, device, address) {
     assert.equal(await search.locator('input[name=q]').inputValue(), 'Seated Cable Row V Handle');
     await search.locator('input').fill('Seated Cable Row V Handle proper form');
     assert.equal(await search.evaluate((form) => new FormData(form).get('q')), 'Seated Cable Row V Handle proper form');
+    assert.equal(await search.getByRole('button', { name: 'ابحث في يوتيوب' }).getAttribute('formaction'),
+      'https://www.youtube.com/results');
+    for (const [label, parameter] of [['ابحث في يوتيوب', 'search_query'], ['ابحث في تيك توك', 'q']]) {
+      const payload = await search.getByRole('button', { name: label }).evaluate((button) => {
+        const form = button.form;
+        form.addEventListener('submit', (event) => event.preventDefault(), { once: true });
+        form.requestSubmit(button);
+        return [...new FormData(form).entries()];
+      });
+      assert.deepEqual(payload, [[parameter, 'Seated Cable Row V Handle proper form']]);
+    }
 
     await page.goto(address + '#track');
     for (const [date, weight] of [['2026-11-20', '68.2'], ['2026-11-27', '67.8']]) {
