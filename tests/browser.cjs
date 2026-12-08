@@ -127,6 +127,23 @@ async function flows(browser, device, address) {
       await day.click();
       assert(await page.locator('#tbody .ti').count() > 0);
     }
+    await page.locator('#tdsel [data-d="2"]').click();
+    const row = page.locator('#tbody .ti').filter({ hasText: 'تجديف جالس بالكيبل' });
+    await row.locator('.det').click();
+    await page.waitForURL('**/#d2-seated_row');
+    await page.waitForFunction(() => {
+      const card = document.getElementById('d2-seated_row');
+      const header = document.querySelector('.mhead').getBoundingClientRect();
+      const top = card.getBoundingClientRect().top;
+      return document.activeElement === card && top >= header.bottom && top < innerHeight;
+    });
+    assert.equal(await page.locator('.mdays a[aria-current=location]').getAttribute('href'), '#d2');
+    await page.goBack();
+    await page.locator('#tdsel [data-d="2"][aria-pressed=true]').waitFor();
+    await page.locator('#tbody .det[href="#d2-stretch"]').click();
+    await page.waitForURL('**/#d2-stretch');
+    await page.locator('#d2-stretch:target').waitFor();
+    await page.goto(address + '#today');
     await page.locator('#tdsel [data-d="1"]').click();
     const item = page.locator('#tbody .ti').filter({ has: page.locator('.sets input') }).first();
     await item.locator('input').fill('21.5');

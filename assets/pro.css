@@ -211,3 +211,8 @@ body {
 .technique-arrow { transform-origin:center; transform-box:fill-box; }
 .anatomical-plate[data-technique-phase="0"] .technique-arrow { opacity:.62; }
 .anatomical-plate[data-technique-phase="2"] .technique-arrow { transform:rotate(180deg); }
+
+.ex:target, .sth:target {
+  outline:3px solid var(--blue);
+  outline-offset:4px;
+}

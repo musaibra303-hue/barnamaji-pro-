@@ -696,8 +696,9 @@
   });
 
   function updateRoute() {
+    const day = location.hash.match(/^#d[1-6](?=-|$)/)?.[0];
     document.querySelectorAll('.mdays a').forEach((link) => {
-      if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+      if (link.hash === day) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     });
     refresh();
