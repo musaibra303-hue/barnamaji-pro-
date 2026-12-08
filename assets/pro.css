@@ -216,3 +216,15 @@ body {
   outline:3px solid var(--blue);
   outline-offset:4px;
 }
+
+.r-exercise .mdays,
+.r-exercise section.day:not(:has(.ex:target)),
+.r-exercise section.day > :not(.grid:has(.ex:target)),
+.r-exercise section.day .ex:not(:target) { display:none; }
+.r-exercise section.day { border:0; padding-block:14px 110px; }
+.r-exercise section.day .grid { display:block; max-width:900px; }
+.r-exercise section.day .ex:target { outline:0; }
+.r-exercise .library-heading { margin-bottom:0; }
+@media (min-width:850px) {
+  .r-exercise section.day .ex:target { display:grid; grid-template-columns:2fr 3fr; align-items:start; }
+}

@@ -128,18 +128,22 @@ async function flows(browser, device, address) {
       assert(await page.locator('#tbody .ti').count() > 0);
     }
     await page.locator('#tdsel [data-d="2"]').click();
-    const row = page.locator('#tbody .ti').filter({ hasText: 'تجديف جالس بالكيبل' });
-    await row.locator('.det').click();
-    await page.waitForURL('**/#d2-seated_row');
-    await page.waitForFunction(() => {
-      const card = document.getElementById('d2-seated_row');
-      const header = document.querySelector('.mhead').getBoundingClientRect();
-      const top = card.getBoundingClientRect().top;
-      return document.activeElement === card && top >= header.bottom && top < innerHeight;
-    });
-    assert.equal(await page.locator('.mdays a[aria-current=location]').getAttribute('href'), '#d2');
-    await page.goBack();
-    await page.locator('#tdsel [data-d="2"][aria-pressed=true]').waitFor();
+    for (const index of [3, 4]) {
+      const row = page.locator('#tbody .ti').nth(index);
+      const title = await row.locator('h4').textContent();
+      const link = row.getByRole('link', { name: 'الشرح الكامل والصور ←' });
+      const hash = await link.getAttribute('href');
+      await link.click();
+      await page.waitForURL('**/' + hash);
+      await page.locator('body.r-exercise').waitFor();
+      const card = page.locator(hash);
+      assert.equal(await card.locator('h4').textContent(), title);
+      assert.equal(await page.locator('#mtitle').textContent(), title);
+      assert.equal(await page.locator('section.day .ex:visible').count(), 1);
+      assert(await card.locator('.pic').isVisible());
+      await page.getByRole('link', { name: '→ رجوع إلى تمرين اليوم' }).click();
+      await page.locator('#tdsel [data-d="2"][aria-pressed=true]').waitFor();
+    }
     await page.locator('#tbody .det[href="#d2-stretch"]').click();
     await page.waitForURL('**/#d2-stretch');
     await page.locator('#d2-stretch:target').waitFor();
