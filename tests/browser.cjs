@@ -50,6 +50,7 @@ async function catalog(page, address) {
         const tab = card.querySelector('[data-v=m]');
         tab.click();
         const motion = card.querySelector('.vm.on svg');
+        if (card.querySelectorAll('.technique-steps button').length !== 3) throw Error('Missing technique stages');
         if (!motion.classList.contains('anatomical-plate') || motion.firstElementChild?.tagName.toLowerCase() !== 'g') {
           throw Error('Missing motion ' + card.dataset.motion);
         }
@@ -172,6 +173,14 @@ async function flows(browser, device, address) {
     await animated.locator('.vm svg').scrollIntoViewIfNeeded();
     await animated.locator('.plate-transport button[aria-pressed=true]').waitFor();
     await page.waitForFunction(() => document.querySelector('#d2 [data-motion=seated_row] .vm svg').getCurrentTime() > 0.2);
+    await animated.locator('.technique-steps button').nth(1).click();
+    assert.match(await animated.locator('.technique-cue').textContent(), /المقبض نحو البطن/);
+    assert.equal(await animated.locator('.plate-transport button').getAttribute('aria-pressed'), 'false');
+    const search = animated.locator('.exercise-video-search');
+    assert.equal(await search.getAttribute('action'), 'https://www.tiktok.com/search');
+    assert.equal(await search.locator('input[name=q]').inputValue(), 'Seated Cable Row V Handle');
+    await search.locator('input').fill('Seated Cable Row V Handle proper form');
+    assert.equal(await search.evaluate((form) => new FormData(form).get('q')), 'Seated Cable Row V Handle proper form');
 
     await page.goto(address + '#track');
     for (const [date, weight] of [['2026-11-20', '68.2'], ['2026-11-27', '67.8']]) {

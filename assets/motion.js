@@ -7,6 +7,7 @@
   const controls = [...document.querySelectorAll('[data-motion-controls]')];
   const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
   const players = new Map();
+  const englishByMotion = new Map();
   let speed = 1;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = reduced.matches;
@@ -353,6 +354,77 @@
     };
   }
 
+  function searchForm(english) {
+    const form = document.createElement('form');
+    form.className = 'exercise-video-search';
+    form.action = 'https://www.tiktok.com/search';
+    form.target = '_blank';
+    form.rel = 'noopener';
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.name = 'q';
+    input.value = english;
+    input.dir = 'ltr';
+    input.required = true;
+    input.setAttribute('aria-label', 'اسم التمرين بالإنجليزي للبحث في تيك توك');
+    const submit = document.createElement('button');
+    submit.type = 'submit';
+    submit.textContent = 'ابحث في تيك توك';
+    form.append(input, submit);
+    return form;
+  }
+
+  function addTechnique(player, key, anchor) {
+    const cues = exerciseTechnique[key];
+    if (!cues) return anchor;
+    const panel = document.createElement('div');
+    panel.className = 'technique-guide';
+    const group = document.createElement('div');
+    group.className = 'technique-steps';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'مراحل التكنيك');
+    const note = document.createElement('p');
+    note.className = 'technique-cue';
+    note.setAttribute('aria-live', 'polite');
+    const stretch = key.startsWith('st_');
+    const cardio = key === 'treadmill' || key === 'elliptical';
+    const phases = stretch ? ['تهيّأ', 'الإطالة', 'الرجوع'] : cardio ? ['البداية', 'الخطوة', 'التبديل'] : ['البداية', 'التنفيذ', 'الرجوع'];
+    const fractions = stretch ? [0, 0.45, 0.80] : cardio ? [0, 0.33, 0.76] : [0, 0.29, 0.72];
+    const buttons = phases.map((title, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = title;
+      button.addEventListener('click', () => {
+        player.paused = true;
+        player.time = player.duration * fractions[index];
+        player.render(player.time);
+        updateControls();
+      });
+      group.append(button);
+      return button;
+    });
+    panel.append(group, note);
+    anchor.after(panel);
+    player.technique = { buttons, note, cues, stretch };
+    updateTechnique(player);
+    return panel;
+  }
+
+  function updateTechnique(player) {
+    if (!player.technique) return;
+    const { buttons, note, cues, stretch } = player.technique;
+    const phase = player.time / player.duration;
+    const index = phase < 0.06 ? 0 : phase < (stretch ? 0.64 : 0.40) ? 1 : 2;
+    if (player.technique.index === index) return;
+    player.technique.index = index;
+    player.svg.dataset.techniquePhase = String(index);
+    buttons.forEach((button, position) => button.setAttribute('aria-pressed', String(position === index)));
+    // Announce a cue when the user chooses a position. Silent visual updates
+    // keep the repeating cycle from interrupting screen-reader navigation.
+    note.setAttribute('aria-live', player.paused ? 'polite' : 'off');
+    note.textContent = cues[index];
+  }
+
   function mount(svg) {
     const reference = svg.querySelector('use')?.getAttribute('href');
     if (!reference?.startsWith('#mv-')) return;
@@ -386,6 +458,10 @@
       duration = parseFloat(figure.querySelector('animate')?.getAttribute('dur')) || 3.6;
       render = (time) => svg.setCurrentTime(time);
     }
+    const key = reference.slice(4);
+    if (techniqueArrows[key]) {
+      element('path', { d: techniqueArrows[key], class: 'technique-arrow', 'aria-hidden': 'true' }, svg.firstElementChild);
+    }
     const player = { svg, time: 0, duration, render, paused: false };
     players.set(svg, player);
     render(0);
@@ -412,6 +488,7 @@
       svg.after(transport);
       player.play = play;
       player.seek = seek;
+      addTechnique(player, key, transport);
       showPlayer(player);
     }
     if (svg.classList.contains('tan')) {
@@ -421,7 +498,10 @@
       legend.innerHTML = stretch
         ? '<span class="primary">موضع الإطالة الأساسي</span><span class="secondary">موضع الإطالة الثانوي</span>'
         : '<span class="primary">عضلة أساسية</span><span class="secondary">عضلة مساعدة</span>';
-      svg.parentElement.querySelector('.plate-transport').after(legend);
+      const anchor = svg.parentElement.querySelector('.technique-guide') || svg.parentElement.querySelector('.plate-transport');
+      anchor.after(legend);
+      const english = englishByMotion.get(key);
+      if (english) svg.parentElement.append(searchForm(english));
     }
   }
 
@@ -441,6 +521,7 @@
   }
 
   function showPlayer(player) {
+    updateTechnique(player);
     if (!player.play) return;
     const playing = canPlay(player);
     player.play.textContent = playing ? 'إيقاف' : 'تشغيل الحركة';
@@ -475,6 +556,7 @@
       player.time = (player.time + delta * speed) % player.duration;
       player.render(player.time);
       if (player.seek) player.seek.value = String(player.time);
+      updateTechnique(player);
     }
     frame = active ? requestAnimationFrame(tick) : 0;
     if (!frame) previousTime = undefined;
@@ -551,6 +633,14 @@
     const movement = card.querySelector('.vm use');
     if (!movement) continue;
     card.dataset.motion = movement.getAttribute('href').slice(4);
+    const english = englishSearchNames[card.dataset.motion] || card.querySelector('.en')?.textContent.trim();
+    if (english) {
+      englishByMotion.set(card.dataset.motion, english);
+      const oldLink = card.querySelector('a[href*="tiktok.com"]');
+      oldLink?.remove();
+      const links = card.querySelector('.lk');
+      links?.after(searchForm(english));
+    }
     const muscles = card.querySelector('.va');
     muscles.querySelector('svg').removeAttribute('aria-hidden');
     muscles.querySelector('svg').setAttribute('role', 'img');
@@ -579,7 +669,7 @@
     }
     const magnify = card.querySelector('.diagram-zoom');
     magnify.addEventListener('click', () => open(card, magnify));
-    card.querySelectorAll('.view').forEach((view) => view.addEventListener('click', () => open(card, magnify)));
+    card.querySelectorAll('.view > svg').forEach((svg) => svg.addEventListener('click', () => open(card, magnify)));
   }
 
   closeButton.addEventListener('click', close);
