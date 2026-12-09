@@ -123,6 +123,13 @@ async function flows(browser, device, address) {
     await page.goto(address + '#today');
     await page.locator('#tdsel button').first().waitFor();
     assert.equal(await page.locator('#tdsel button').count(), 6);
+    assert.equal(await page.locator('.app-dock [aria-current=page]').getAttribute('href'), '#today');
+    await page.getByRole('button', { name: 'المكتمل', exact: true }).click();
+    await page.locator('#today-empty').waitFor();
+    assert.equal(await page.locator('#tbody .ti:visible').count(), 0);
+    await page.locator('#today-next').click();
+    assert.equal(await page.getByRole('button', { name: 'المتبقي', exact: true }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'الكل', exact: true }).click();
     for (const day of await page.locator('#tdsel button').all()) {
       await day.click();
       assert(await page.locator('#tbody .ti').count() > 0);
@@ -191,6 +198,14 @@ async function flows(browser, device, address) {
     assert.equal(await page.locator('.tdp select').inputValue(), '2');
 
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(address + '#d2');
+    const librarySearch = page.locator('#exercise-search');
+    await librarySearch.fill('تَجْدِيف جالس');
+    const libraryResult = page.locator('#exercise-results a[href="#d2-seated_row"]');
+    await libraryResult.waitFor();
+    await libraryResult.click();
+    await page.waitForURL('**/#d2-seated_row');
+    assert.equal(await page.locator('.app-dock [aria-current=page]').getAttribute('href'), '#m6');
     await page.goto(address + '#d2');
     const animated = page.locator('#d2 .ex[data-motion=seated_row]').first();
     await animated.locator('[data-v=m]').click();
