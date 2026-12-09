@@ -128,6 +128,9 @@ async function flows(browser, device, address) {
       assert(await page.locator('#tbody .ti').count() > 0);
     }
     await page.locator('#tdsel [data-d="2"]').click();
+    const pullup = page.locator('#tbody .ti').filter({ hasText: 'عقلة على برج Hoist' });
+    assert.equal(await pullup.locator('.tth img').getAttribute('src'), 'gym/28-hoist-power-tower-front.jpg');
+    assert.equal(await pullup.locator('.tw input').count(), 0);
     for (const index of [3, 4]) {
       const row = page.locator('#tbody .ti').nth(index);
       const title = await row.locator('h4').textContent();
