@@ -40,7 +40,7 @@ async function catalog(page, address) {
           !document.getElementById(use.getAttribute('href').slice(1)))).length,
     };
   });
-  assert.deepEqual(coverage, { total: 86, distinct: 45, duplicates: [], invalid: 0 });
+  assert.deepEqual(coverage, { total: 86, distinct: 44, duplicates: [], invalid: 0 });
   for (let day = 1; day <= 6; day++) {
     await page.goto(address + '#d' + day);
     await page.locator('#d' + day + ' .ex').first().waitFor({ state: 'visible' });
@@ -133,6 +133,13 @@ async function flows(browser, device, address) {
     for (const day of await page.locator('#tdsel button').all()) {
       await day.click();
       assert(await page.locator('#tbody .ti').count() > 0);
+    }
+    for (const day of [1, 4]) {
+      await page.locator(`#tdsel [data-d="${day}"]`).click();
+      const pushdown = page.locator(`#tbody .ti:has(a[href="#d${day}-rope_pushdown"])`);
+      assert.equal(await pushdown.locator('h4').textContent(), 'ترايسبس بالحبل');
+      assert.equal(await pushdown.locator('.tth img').getAttribute('src'), 'gym/24-dyton-multistation-rope.jpg');
+      assert.equal(await page.locator('#tbody .ti').filter({ hasText: /غطس/ }).count(), 0);
     }
     await page.locator('#tdsel [data-d="2"]').click();
     const pullup = page.locator('#tbody .ti').filter({ hasText: 'عقلة على برج Hoist' });
