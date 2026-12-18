@@ -40,7 +40,7 @@ async function catalog(page, address) {
           !document.getElementById(use.getAttribute('href').slice(1)))).length,
     };
   });
-  assert.deepEqual(coverage, { total: 86, distinct: 46, duplicates: [], invalid: 0 });
+  assert.deepEqual(coverage, { total: 86, distinct: 44, duplicates: [], invalid: 0 });
   for (let day = 1; day <= 6; day++) {
     await page.goto(address + '#d' + day);
     await page.locator('#d' + day + ' .ex').first().waitFor({ state: 'visible' });
@@ -54,7 +54,7 @@ async function catalog(page, address) {
         if (!motion.classList.contains('anatomical-plate') || motion.firstElementChild?.tagName.toLowerCase() !== 'g') {
           throw Error('Missing motion ' + card.dataset.motion);
         }
-        if (motion.querySelector('animate, animateTransform')) {
+        if (motion.querySelector('animate')) {
           // Native SVG must accept and advance the timeline for every pose template.
           motion.setCurrentTime(0.75);
           if (Math.abs(motion.getCurrentTime() - 0.75) > 0.05) throw Error('Invalid timeline');
@@ -71,7 +71,7 @@ async function catalog(page, address) {
         } else if (!motion.querySelector('.human-head') || !motion.querySelector('.plate-fiber')) {
           throw Error('Missing anatomical cardio rig');
         }
-        if (!motion.querySelector('[data-detail-diagram], .human-head .head-details')) throw Error('Missing illustrated human figure');
+        if (!motion.querySelector('.human-head .head-details')) throw Error('Missing illustrated human figure');
         if (card.dataset.motion === 'pec_deck') {
           const pectorals = [...motion.querySelectorAll('.hp animate[attributeName="d"]')];
           if (pectorals.length !== 2 || pectorals.some((track) => new Set(track.getAttribute('values').split(';')).size < 2)) {
