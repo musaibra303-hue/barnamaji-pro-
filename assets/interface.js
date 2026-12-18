@@ -8,7 +8,10 @@
   const filters = document.querySelector('.today-filters');
   const next = document.getElementById('today-next');
   const empty = document.getElementById('today-empty');
+  const focus = document.getElementById('today-focus');
+  const summary = document.getElementById('focus-summary');
   let filter = 'all';
+  let focused = false;
 
   const normalize = (value) => value.toLowerCase()
     .normalize('NFD').replace(/\p{M}|ـ/gu, '').replace(/ى/g, 'ي');
@@ -46,18 +49,30 @@
   }
 
   function updateToday() {
+    const items = [...todayList.querySelectorAll('.ti')];
+    const current = items.find((item) => item.classList.contains('cur'));
+    if (focused && !current && items.length) focused = false;
     let visible = 0;
-    for (const item of todayList.querySelectorAll('.ti')) {
+    for (const item of items) {
       const completed = item.classList.contains('ok');
-      item.hidden = filter === 'complete' ? !completed : filter === 'pending' && completed;
+      item.hidden = focused ? item !== current :
+        filter === 'complete' ? !completed : filter === 'pending' && completed;
       if (!item.hidden) visible++;
     }
     for (const button of filters.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+      button.setAttribute('aria-pressed', String(!focused && button.dataset.filter === filter));
     }
     empty.hidden = !!visible || filter === 'all';
     empty.textContent = filter === 'complete' ? 'التمارين التي تكملها تظهر هنا.' : 'أكملت كل تمارين هذا اليوم.';
-    next.disabled = !todayList.querySelector('.ti.cur');
+    next.disabled = !current || focused;
+    focus.disabled = !current;
+    focus.setAttribute('aria-pressed', String(focused));
+    focus.textContent = focused ? 'عرض كل التمارين' : 'وضع التركيز';
+    summary.hidden = !focused || !current;
+    if (focused && current) {
+      summary.querySelector('strong').textContent = current.querySelector('h4').textContent;
+      summary.querySelector('small').textContent = `التمرين ${items.indexOf(current) + 1} من ${items.length}`;
+    }
   }
 
   function updateRoute() {
@@ -79,21 +94,94 @@
   filters.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-filter]');
     if (!button) return;
+    focused = false;
     filter = button.dataset.filter;
     updateToday();
+  });
+  focus.addEventListener('click', () => {
+    focused = !focused;
+    filter = 'all';
+    updateToday();
+    if (focused) goToCurrent();
   });
   next.addEventListener('click', () => {
     if (filter === 'complete') {
       filter = 'pending';
       updateToday();
     }
+    goToCurrent();
+  });
+
+  function goToCurrent() {
     const item = todayList.querySelector('.ti.cur');
     if (!item) return;
     const heading = item.querySelector('h4');
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
     item.scrollIntoView({ block: 'center' });
+  }
+
+  const restPreview = document.getElementById('rest-preview');
+  const restMeter = document.getElementById('rest-meter');
+  const restStatus = document.getElementById('rest-status');
+  const restToggle = document.getElementById('rest-toggle');
+  const restReset = document.getElementById('rest-reset');
+  const presets = document.querySelectorAll('.rest-presets button');
+  let duration = 60;
+  let remaining = duration;
+  let deadline = 0;
+  let ticker;
+
+  function drawRestTimer() {
+    const minutes = Math.floor(remaining / 60);
+    restPreview.textContent = `${minutes}:${String(remaining % 60).padStart(2, '0')}`;
+    restMeter.max = duration;
+    restMeter.value = remaining;
+    restToggle.textContent = deadline ? 'إيقاف مؤقت' : remaining > 0 && remaining < duration ? 'كمّل الراحة' : 'ابدأ الراحة';
+  }
+
+  function stopRestTimer() {
+    deadline = 0;
+    clearInterval(ticker);
+  }
+
+  function updateRestTimer() {
+    remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (!remaining) {
+      stopRestTimer();
+      restStatus.textContent = 'انتهت الراحة. جاهز للمجموعة التالية؟';
+    }
+    drawRestTimer();
+  }
+
+  function resetRestTimer() {
+    stopRestTimer();
+    remaining = duration;
+    restStatus.textContent = 'جاهز';
+    drawRestTimer();
+  }
+
+  for (const preset of presets) {
+    preset.addEventListener('click', () => {
+      duration = Number(preset.dataset.rest);
+      for (const button of presets) button.setAttribute('aria-pressed', String(button === preset));
+      resetRestTimer();
+    });
+  }
+  restToggle.addEventListener('click', () => {
+    if (deadline) {
+      updateRestTimer();
+      stopRestTimer();
+      if (remaining) restStatus.textContent = 'متوقف مؤقتًا';
+    } else {
+      if (!remaining) remaining = duration;
+      deadline = Date.now() + remaining * 1000;
+      restStatus.textContent = 'وقت الراحة';
+      ticker = setInterval(updateRestTimer, 250);
+    }
+    drawRestTimer();
   });
+  restReset.addEventListener('click', resetRestTimer);
   search.addEventListener('input', findExercises);
   search.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {

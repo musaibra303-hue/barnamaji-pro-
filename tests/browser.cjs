@@ -123,6 +123,24 @@ async function flows(browser, device, address) {
     await page.goto(address + '#today');
     await page.locator('#tdsel button').first().waitFor();
     assert.equal(await page.locator('#tdsel button').count(), 6);
+    const focus = page.locator('#today-focus');
+    await focus.click();
+    assert.equal(await focus.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#tbody .ti:visible').count(), 1);
+    await page.locator('#focus-summary').waitFor();
+    await focus.click();
+    assert(await page.locator('#tbody .ti:visible').count() > 1);
+
+    await page.locator('.rest-panel summary').click();
+    await page.locator('.rest-presets [data-rest="45"]').click();
+    assert.equal(await page.locator('#rest-preview').textContent(), '0:45');
+    await page.locator('#rest-toggle').click();
+    assert.equal(await page.locator('#rest-status').textContent(), 'وقت الراحة');
+    await page.locator('#rest-toggle').click();
+    assert.equal(await page.locator('#rest-status').textContent(), 'متوقف مؤقتًا');
+    await page.locator('#rest-reset').click();
+    assert.equal(await page.locator('#rest-preview').textContent(), '0:45');
+    await page.locator('.rest-panel summary').click();
     assert.equal(await page.locator('.app-dock [aria-current=page]').getAttribute('href'), '#today');
     await page.getByRole('button', { name: 'المكتمل', exact: true }).click();
     await page.locator('#today-empty').waitFor();
