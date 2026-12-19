@@ -357,27 +357,36 @@
   function searchForm(english) {
     const form = document.createElement('form');
     form.className = 'exercise-video-search';
-    form.action = 'https://www.tiktok.com/search';
+    form.action = 'https://www.youtube.com/results';
     form.target = '_blank';
     form.rel = 'noopener';
     const input = document.createElement('input');
     input.type = 'search';
-    input.name = 'q';
+    input.name = 'search_query';
     input.value = english;
     input.dir = 'ltr';
     input.required = true;
     input.setAttribute('aria-label', 'اسم التمرين بالإنجليزي للبحث عن فيديو');
-    const submit = document.createElement('button');
-    submit.type = 'submit';
-    submit.textContent = 'ابحث في تيك توك';
+    const tiktok = document.createElement('a');
+    tiktok.target = '_blank';
+    tiktok.rel = 'noopener';
+    tiktok.textContent = 'ابحث في تيك توك';
+    function updateTikTokLink() {
+      const query = input.value.trim();
+      if (query) {
+        const url = new URL('https://www.tiktok.com/search');
+        url.searchParams.set('q', query);
+        tiktok.href = url.href;
+      } else {
+        tiktok.removeAttribute('href');
+      }
+    }
+    updateTikTokLink();
+    input.addEventListener('input', updateTikTokLink);
     const youtube = document.createElement('button');
     youtube.type = 'submit';
-    youtube.formAction = 'https://www.youtube.com/results';
     youtube.textContent = 'ابحث في يوتيوب';
-    form.addEventListener('submit', (event) => {
-      input.name = event.submitter === youtube ? 'search_query' : 'q';
-    });
-    form.append(input, submit, youtube);
+    form.append(input, tiktok, youtube);
     return form;
   }
 

@@ -241,20 +241,30 @@ async function flows(browser, device, address) {
     assert.match(await animated.locator('.technique-cue').textContent(), /المقبض نحو البطن/);
     assert.equal(await animated.locator('.plate-transport button').getAttribute('aria-pressed'), 'false');
     const search = animated.locator('.exercise-video-search');
-    assert.equal(await search.getAttribute('action'), 'https://www.tiktok.com/search');
-    assert.equal(await search.locator('input[name=q]').inputValue(), 'Seated Cable Row V Handle');
-    await search.locator('input').fill('Seated Cable Row V Handle proper form');
-    assert.equal(await search.evaluate((form) => new FormData(form).get('q')), 'Seated Cable Row V Handle proper form');
-    assert.equal(await search.getByRole('button', { name: 'ابحث في يوتيوب' }).getAttribute('formaction'),
-      'https://www.youtube.com/results');
-    for (const [label, parameter] of [['ابحث في يوتيوب', 'search_query'], ['ابحث في تيك توك', 'q']]) {
-      const payload = await search.getByRole('button', { name: label }).evaluate((button) => {
-        const form = button.form;
-        form.addEventListener('submit', (event) => event.preventDefault(), { once: true });
-        form.requestSubmit(button);
-        return [...new FormData(form).entries()];
-      });
-      assert.deepEqual(payload, [[parameter, 'Seated Cable Row V Handle proper form']]);
+    const query = search.locator('input[name=search_query]');
+    assert.equal(await query.inputValue(), 'Seated Cable Row V Handle');
+    const tiktok = search.getByRole('link', { name: 'ابحث في تيك توك' });
+    await query.fill('');
+    assert.equal(await tiktok.count(), 0);
+    const searchTerm = 'Seated Cable Row V Handle & proper form';
+    await query.fill(searchTerm);
+    const context = page.context();
+    const exerciseUrl = page.url();
+    for (const [control, endpoint, parameter] of [
+      [tiktok, 'https://www.tiktok.com/search', 'q'],
+      [search.getByRole('button', { name: 'ابحث في يوتيوب' }), 'https://www.youtube.com/results', 'search_query'],
+    ]) {
+      const route = endpoint + '?*';
+      const response = (request) => request.fulfill({ body: 'Video search destination' });
+      await context.route(route, response);
+      const [popup] = await Promise.all([page.waitForEvent('popup'), control.click()]);
+      await popup.waitForLoadState();
+      const destination = new URL(popup.url());
+      assert.equal(destination.origin + destination.pathname, endpoint);
+      assert.equal(destination.searchParams.get(parameter), searchTerm);
+      assert.equal(page.url(), exerciseUrl);
+      await popup.close();
+      await context.unroute(route, response);
     }
 
     await page.goto(address + '#track');
