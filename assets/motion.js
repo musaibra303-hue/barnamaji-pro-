@@ -370,15 +370,23 @@
     const tiktok = document.createElement('a');
     tiktok.target = '_blank';
     tiktok.rel = 'noopener';
-    tiktok.textContent = 'ابحث في تيك توك';
+    const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    tiktok.textContent = isAppleMobile ? 'تيك توك عبر الويب' : 'ابحث في تيك توك';
+    const tiktokApp = document.createElement('a');
+    tiktokApp.textContent = 'افتح تطبيق تيك توك';
     function updateTikTokLink() {
       const query = input.value.trim();
       if (query) {
         const url = new URL('https://www.tiktok.com/search');
         url.searchParams.set('q', query);
         tiktok.href = url.href;
+        if (isAppleMobile) {
+          tiktokApp.href = 'snssdk1233://search?keyword=' + encodeURIComponent(query);
+        }
       } else {
         tiktok.removeAttribute('href');
+        tiktokApp.removeAttribute('href');
       }
     }
     updateTikTokLink();
@@ -386,7 +394,9 @@
     const youtube = document.createElement('button');
     youtube.type = 'submit';
     youtube.textContent = 'ابحث في يوتيوب';
-    form.append(input, tiktok, youtube);
+    form.append(input);
+    if (isAppleMobile) form.append(tiktokApp);
+    form.append(tiktok, youtube);
     return form;
   }
 

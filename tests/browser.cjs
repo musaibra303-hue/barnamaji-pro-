@@ -243,11 +243,22 @@ async function flows(browser, device, address) {
     const search = animated.locator('.exercise-video-search');
     const query = search.locator('input[name=search_query]');
     assert.equal(await query.inputValue(), 'Seated Cable Row V Handle');
-    const tiktok = search.getByRole('link', { name: 'ابحث في تيك توك' });
+    const isAppleMobile = /iPhone|iPad|iPod/.test(device.userAgent || '');
+    const tiktok = search.getByRole('link', { name: isAppleMobile ? 'تيك توك عبر الويب' : 'ابحث في تيك توك' });
+    const tiktokApp = search.getByRole('link', { name: 'افتح تطبيق تيك توك' });
     await query.fill('');
     assert.equal(await tiktok.count(), 0);
     const searchTerm = 'Seated Cable Row V Handle & proper form';
     await query.fill(searchTerm);
+    if (isAppleMobile) {
+      const appUrl = new URL(await tiktokApp.getAttribute('href'));
+      assert.equal(appUrl.protocol, 'snssdk1233:');
+      assert.equal(appUrl.hostname, 'search');
+      assert.equal(appUrl.searchParams.get('keyword'), searchTerm);
+      assert.equal(await tiktokApp.getAttribute('target'), null);
+    } else {
+      assert.equal(await tiktokApp.count(), 0);
+    }
     const context = page.context();
     const exerciseUrl = page.url();
     for (const [control, endpoint, parameter] of [
