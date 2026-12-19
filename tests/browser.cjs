@@ -7,7 +7,7 @@ const { chromium, webkit, devices } = require('playwright');
 const basePath = '/barnamaji-pro-/';
 const contentTypes = {
   '.html': 'text/html;charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
-  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json',
 };
 const server = http.createServer(async (req, res) => {
@@ -308,6 +308,7 @@ async function flows(browser, device, address) {
     await context.setOffline(true);
     await page.reload();
     await page.locator('.pro-hero').waitFor();
+    await page.waitForFunction(() => document.querySelector('.pro-cover img')?.naturalWidth > 0);
     await page.goto(address + '#d6');
     assert(await page.locator('#d6 .motion-legend').first().isVisible());
     assert.deepEqual(errors, []);
