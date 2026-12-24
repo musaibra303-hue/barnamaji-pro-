@@ -148,10 +148,29 @@ async function flows(browser, device, address) {
     await page.locator('#today-next').click();
     assert.equal(await page.getByRole('button', { name: 'المتبقي', exact: true }).getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', { name: 'الكل', exact: true }).click();
+    const shoulderToggle = page.locator('#shoulder-warnings');
     for (const day of await page.locator('#tdsel button').all()) {
       await day.click();
+      const number = await day.getAttribute('data-d');
       assert(await page.locator('#tbody .ti').count() > 0);
+      const warningCards = await page.locator(`#d${number} .ex:has(.shoulder-caution)`)
+        .evaluateAll((cards) => cards.map((card) => card.id.slice(3)).sort());
+      const warningToday = await page.locator('#tbody .ti:has(.shoulder-caution)')
+        .evaluateAll((items) => items.map((item) => item.dataset.exercise).sort());
+      const hasMarkedStretch = warningCards.some((key) => key.startsWith('st_'));
+      const expected = warningCards.filter((key) => !key.startsWith('st_') && key !== 'stretch');
+      if (hasMarkedStretch) expected.push('stretch');
+      assert.deepEqual(warningToday, expected.sort());
     }
+    await page.locator('#tdsel [data-d="1"]').click();
+    for (const key of ['overhead_triceps', 'cable_lateral']) {
+      assert.match(await page.locator(`#tbody [data-exercise=${key}] .shoulder-caution`).textContent(), /حركة مشتبه فيها/);
+    }
+    await shoulderToggle.click();
+    assert.equal(await page.locator('#tbody .shoulder-caution:visible').count(), 0);
+    await page.reload();
+    assert.equal(await shoulderToggle.getAttribute('aria-pressed'), 'false');
+    await shoulderToggle.click();
     for (const day of [1, 4]) {
       await page.locator(`#tdsel [data-d="${day}"]`).click();
       const pushdown = page.locator(`#tbody .ti:has(a[href="#d${day}-rope_pushdown"])`);

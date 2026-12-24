@@ -24,6 +24,61 @@
     return { id: card.id, title, english, day, terms: normalize([title, english, muscles].join(' ')) };
   });
 
+  const shoulderToggle = document.getElementById('shoulder-warnings');
+  const shoulderCautions = {
+    overhead_triceps: 'تثبيت الذراع فوق الرأس قد يثير الألم. أجّله مؤقتًا إذا أعاد نفس الألم.',
+    cable_lateral: 'رفع الذراع جانبًا قد يثير الألم. أجّله مؤقتًا إذا أعاد نفس الألم.',
+    reverse_pec: 'يحمّل العضلة الدالية الخلفية مباشرة.',
+    face_pull: 'يحمّل خلف الكتف مع سحب الذراعين للخلف ودورانهما للخارج.',
+    seated_row: 'يشرك خلف الكتف ومثبّتات لوح الكتف أثناء السحب.',
+    shoulder_press: 'يحمّل الكتف أثناء الدفع فوق الرأس.',
+    lat_pulldown: 'يبدأ والذراعان فوق الرأس ويشرك عضلات تثبيت الكتف.',
+    hoist_chinup: 'يحمّل الكتف والذراعان فوق الرأس.',
+    hoist_pullup: 'يحمّل الكتف والذراعان فوق الرأس.',
+    chest_press: 'يحمّل الكتف؛ انتبه إذا ظهر نفس الألم عند رجوع المرفقين للخلف.',
+    pec_deck: 'فتح الذراعين عند مستوى الكتف قد يعيد الألم.',
+    captain_chair: 'الارتكاز على الساعدين يحمّل الكتفين.',
+    pallof: 'تثبيت الذراعين أمام الجسم قد يثير الألم.',
+    woodchopper: 'السحب القطري يحمّل الكتف إذا مرّت الذراع في مدى مؤلم.',
+    stretch: 'بعض إطالات هذا اليوم ترفع الذراع أو تمدّ خلف الكتف. راجع العلامات في صور الإطالات.',
+    st_shoulder: 'مدّ الذراع عبر الصدر يطيل أنسجة خلف الكتف.',
+    st_chest: 'تثبيت الذراع عند مستوى الكتف قد يثير الألم.',
+    st_triceps: 'الإطالة تتطلب إبقاء الذراع فوق الرأس.',
+    st_lat: 'الإطالة تثبّت الذراعين في مدى مرفوع.',
+    st_child: 'مدّ الذراعين للأمام طويلًا قد يثير الألم.',
+    st_openbook: 'فتح الذراع أثناء دوران الجذع قد يثير الألم.',
+    st_cobra: 'الارتكاز على اليدين يحمّل الكتفين.',
+  };
+
+  function addShoulderCaution(container, key) {
+    const reason = shoulderCautions[key];
+    if (!reason || !container || container.querySelector('.shoulder-caution')) return;
+    const suspected = key === 'overhead_triceps' || key === 'cable_lateral';
+    const caution = document.createElement('p');
+    caution.className = 'shoulder-caution';
+    const label = document.createElement('strong');
+    label.textContent = suspected ? 'تنبيه الكتف · حركة مشتبه فيها' : 'تنبيه الكتف · حسب الأعراض';
+    caution.append(label, ' ' + reason + (suspected ? '' : ' إذا رجع نفس الألم، خفّف أو تجاوز التمرين.'));
+    const heading = container.querySelector('h4');
+    if (heading) heading.after(caution);
+    else container.append(caution);
+  }
+
+  function setShoulderWarnings(enabled) {
+    document.documentElement.classList.toggle('hide-shoulder-cautions', !enabled);
+    shoulderToggle.setAttribute('aria-pressed', String(enabled));
+  }
+
+  for (const entry of entries) {
+    addShoulderCaution(document.getElementById(entry.id).querySelector('.txt'), entry.id.slice(3));
+  }
+  setShoulderWarnings(localStorage.getItem('barnamaji-shoulder-warnings') !== 'off');
+  shoulderToggle.addEventListener('click', () => {
+    const enabled = shoulderToggle.getAttribute('aria-pressed') !== 'true';
+    localStorage.setItem('barnamaji-shoulder-warnings', enabled ? 'on' : 'off');
+    setShoulderWarnings(enabled);
+  });
+
   function findExercises() {
     const terms = normalize(search.value).trim().split(/\s+/).filter(Boolean);
     resultList.replaceChildren();
@@ -54,6 +109,15 @@
     if (focused && !current && items.length) focused = false;
     let visible = 0;
     for (const item of items) {
+      const key = item.dataset.exercise;
+      const stretchLink = key === 'stretch' ? item.querySelector('a.det') : null;
+      const day = stretchLink?.hash.slice(1, 3);
+      if (day && entries.some((entry) => entry.day === day.slice(1) &&
+        entry.id.startsWith(day + '-st_') && shoulderCautions[entry.id.slice(3)])) {
+        addShoulderCaution(item.querySelector('.today-caution-slot'), 'stretch');
+      } else {
+        addShoulderCaution(item.querySelector('.today-caution-slot'), key === 'stretch' ? '' : key);
+      }
       const completed = item.classList.contains('ok');
       item.hidden = focused ? item !== current :
         filter === 'complete' ? !completed : filter === 'pending' && completed;

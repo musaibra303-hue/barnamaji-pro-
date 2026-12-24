@@ -388,3 +388,15 @@ body { padding-bottom:calc(89px + env(safe-area-inset-bottom)); }
  .home-dashboard .pro-cover { min-height:164px; }
  .pro-cover::after { background:linear-gradient(to bottom,#101a34,transparent 49%); }
 }
+
+.shoulder-caution {
+  margin:8px 0;
+  padding:8px 12px;
+  border-inline-start:3px solid light-dark(#a65108, #ffc478);
+  border-radius:8px;
+  background:light-dark(#fff0d9, #392815);
+  color:light-dark(#663300, #ffdbad);
+  font-size:14px;
+}
+.shoulder-caution strong { display:block; }
+.hide-shoulder-cautions .shoulder-caution { display:none; }
