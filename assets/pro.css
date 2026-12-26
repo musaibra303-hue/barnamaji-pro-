@@ -400,3 +400,7 @@ body { padding-bottom:calc(89px + env(safe-area-inset-bottom)); }
 }
 .shoulder-caution strong { display:block; }
 .hide-shoulder-cautions .shoulder-caution { display:none; }
+
+.skip-exercise { display:flex; align-items:center; gap:8px; min-height:44px; width:fit-content; cursor:pointer; }
+.skip-exercise input { width:18px; height:18px; accent-color:var(--blue); }
+.skip-exercise:has(input:disabled), .ti.skipped .sb { opacity:.55; cursor:default; }

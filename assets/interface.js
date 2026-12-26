@@ -120,14 +120,14 @@
       }
       const completed = item.classList.contains('ok');
       item.hidden = focused ? item !== current :
-        filter === 'complete' ? !completed : filter === 'pending' && completed;
+        filter === 'complete' ? !completed : filter === 'pending' && (completed || item.classList.contains('skipped'));
       if (!item.hidden) visible++;
     }
     for (const button of filters.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(!focused && button.dataset.filter === filter));
     }
     empty.hidden = !!visible || filter === 'all';
-    empty.textContent = filter === 'complete' ? 'التمارين التي تكملها تظهر هنا.' : 'أكملت كل تمارين هذا اليوم.';
+    empty.textContent = filter === 'complete' ? 'التمارين التي تكملها تظهر هنا.' : 'ما فيه تمارين متبقية في القائمة.';
     next.disabled = !current || focused;
     focus.disabled = !current;
     focus.setAttribute('aria-pressed', String(focused));
